@@ -12453,6 +12453,13 @@ return s</Data>
         <Value DisplayName="Ukjent">Unknown</Value>
       </Values>
     </CustomProperty>
+    <CustomProperty DataType="Enumeration" Name="Annotation3DType" DisplayName="3D annotation type" Description="Show Km, Pr or no annotation in 3D export/preview [NONE | KM | PR]." DefaultValue="PR" ReadOnly="false" StandardValuesFromLuaFormula="false" StandardValuesExclusive="false" InvertOnAlignmentReverse="false" HideFromUser="false">
+      <Values>
+        <Value DisplayName="None" Description="No 3D annotations for Km or Pr">NONE</Value>
+        <Value DisplayName="Km" Description="Annotate Km each 100m / 50m / 10m in 3D export/preview.">KM</Value>
+        <Value DisplayName="Pr" Description="Annotate Pr each 100m / 50m / 10m in 3D export/preview.">PR</Value>
+      </Values>
+    </CustomProperty>
     <InsertAlignment Name="Enkle skinner og sviller" VariantName="Enkle skinner og sviller" DisplayBlockName="NO-BN-2D-JBTRC_THUMBNAIL-JERNBANESPOR-Schematic" DefaultToTangentContinuity="true">
       <SetValue Key="AlignmentSystem" Value="Normalspor 1435 mm" />
       <SetValue Key="HorizontalGeometryPointObjectTypeRef" Value="JBTKO_HOT Horisontalgeometripunkt" />
@@ -12574,6 +12581,51 @@ return s</Data>
 						elseif Type == "sidingTrack" then return 0.00
 						else return 0.00, _error --Shouldn't happen
 						end
+					end
+				end
+			</Formula>
+    </LuaFunction>
+    <LuaFunction Name="_JBTKO_SPO_Annotation3D()" Description="Returns the 'Km' value as measured at intervals of 100 meters in the applicable reference alignment. Each 10th meter is marked as well, with a short line across the track. Note: There is an alternative function _JBTKO_SPO_Annotation3D_Pr() that shows 'Pr' (profile in own alignment) instead." ReturnType="String" HideFromUser="false">
+      <Signature>_JBTKO_SPO_Annotation3D(AlignmentPos _position)</Signature>
+      <Formula>
+				function _JBTKO_SPO_Annotation3D(_position)
+					local eps = 1e-3
+					local majorStep = 100
+					local middleStep = majorStep / 2
+					local minorStep = majorStep / 10
+					local ai = getAlignmentInfo(_position)
+					local p = ai.Point
+					local refId = ai.ReferenceAlignmentId
+					local aiRef = getAlignmentInfo(refId, p)
+					local m = (Annotation3DType == "KM") and aiRef.Mileage or ai.Mileage
+					local err1 = math.min(m % majorStep, majorStep - m % majorStep)
+					local err2 = math.min(m % middleStep, middleStep - m % middleStep)
+					local isMajorStep = err1 &lt; eps
+					local isMiddleStep = err2 &lt; eps
+					if isMajorStep then
+						if Annotation3DType == "KM" then
+							return "Km."..RC__toKm(m).."\\P(Ref.".. getObjectFromId(refId).code ..")".."\\P|"
+						else
+							return "Pr."..RC__toKm(m).."\\P("..this.code ..")".."\\P|"
+						end
+					elseif isMiddleStep then
+						return "_______"
+					else
+						return "___"
+					end
+				end
+			</Formula>
+    </LuaFunction>
+    <LuaFunction Name="_JBTKO_SPO_getIteratedAnnotation3DStep()" Description="Returns the distance along own alignment's geometry to the next position where a 3D 'event' is to be placed.&#10;Select bewteen 'Km', 'Pr' or 'None' in the custom property 'Annotation3DType', 'Km' value as measured at intervals of 100 meters in the applicable reference alignment. Each 10th meter is marked as well, with a short line across the track. Note: There is an alternative function _JBTKO_SPO_Annotation3D_Pr() that shows 'Pr' (profile in own alignment) instead." ReturnType="String" HideFromUser="false">
+      <Signature>_JBTKO_SPO_getIteratedAnnotation3DStep(AlignmentPos _position)</Signature>
+      <Formula>
+				function _JBTKO_SPO_getIteratedAnnotation3DStep(_position)
+					if Annotation3DType == "KM" then
+						return getStepFromNextRoundedReferenceMileage(this, 10, _position.Pos)
+					elseif Annotation3DType == "PR" then
+						return getStepFromNextRoundedMileage(this, 10, _position.Pos)
+					else
+						return ""
 					end
 				end
 			</Formula>
